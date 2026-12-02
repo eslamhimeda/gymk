@@ -1207,6 +1207,20 @@
   .ex-lantern-wrap.lantern-dim .ex-row{opacity:.45}
   .ex-lantern-wrap .ex-row.lantern-lit{opacity:1; border-color:#ffb52e; box-shadow:0 0 0 2px rgba(255,181,46,.55), 0 0 24px 6px rgba(255,181,46,.35); background:color-mix(in srgb, #ffb52e 9%, var(--card2))}
   @media (prefers-reduced-motion: reduce){ .lantern.ex-lantern{transition:none} .lantern.ex-lantern.swinging .lantern-swing{animation:none} .ex-lantern-wrap.lantern-dim .ex-row{opacity:1} }
+  /* ===== LANTERN ON THE EXERCISE LIBRARY — the same Code Boss
+     "LANTERN" effect as the mode picker, above the circles grid
+     (2026-12-02): the lantern hangs above the grid and swings
+     horizontally to the tapped circle, lighting it warm gold while
+     the others dim. The grid stays circles — it is NOT turned into
+     rows. Reuses the mode picker's SVG, pendulum sway and glow;
+     the light theme is kept. ===== */
+  .lib-lantern-rail{margin:2px 4px 0}
+  .lib-lantern-rail.lib-hidden{visibility:hidden}
+  #exList .ex-circ{transition:opacity .3s}
+  #exList.lantern-dim .ex-circ{opacity:.45}
+  #exList .ex-circ.lantern-lit{opacity:1}
+  #exList .ex-circ.lantern-lit .ex-circ-btn{box-shadow:0 0 0 3px rgba(255,181,46,.95), 0 0 26px 8px rgba(255,181,46,.55); border-color:#ffb52e !important}
+  @media (prefers-reduced-motion: reduce){ #exList.lantern-dim .ex-circ{opacity:1} }
   /* ---- Bend-style stretching: ready routines, stretch library,
      per-day warm-up / cool-down blocks, and the guided timer player.
      Style and presentation only — all illustrations are the app's own
@@ -1621,6 +1635,7 @@
         <p class="small" style="margin:0"><b><span class="term-en">Dose</span></b> — الجرعة: مقدار التمرين المطلوب بالظبط، يعني عدد المجموعات والتكرارات أو مدة الثبات لكل تمرين.</p>
       </div>
     </div>
+    <div class="lantern-rail lib-lantern-rail" aria-hidden="true"><div class="lantern-wire"></div><div class="lantern" id="libLantern"><div class="lantern-swing"><div class="lantern-string"></div><svg class="lantern-body" viewBox="0 0 48 58" focusable="false"><defs><linearGradient id="libLanternGlassGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".55" stop-color="#ffd34d"/><stop offset="1" stop-color="#ff9d00"/></linearGradient><radialGradient id="libLanternFlameGrad" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fffbe6"/><stop offset=".6" stop-color="#ffcf3d"/><stop offset="1" stop-color="#ff9d00" stop-opacity="0"/></radialGradient></defs><circle cx="24" cy="5" r="3.4" fill="none" stroke="#8a6d3b" stroke-width="2"/><path d="M14 11h20l-3.2 6H17.2z" fill="#7a5a22"/><rect x="10" y="17" width="28" height="3.4" rx="1.7" fill="#8a6d3b"/><rect x="13" y="20.4" width="22" height="26" rx="4" fill="url(#libLanternGlassGrad)"/><circle cx="24" cy="33" r="8.5" fill="url(#libLanternFlameGrad)"/><rect x="11" y="20.4" width="2.6" height="26" fill="#8a6d3b"/><rect x="34.4" y="20.4" width="2.6" height="26" fill="#8a6d3b"/><rect x="22.7" y="20.4" width="2.6" height="26" fill="#8a6d3b" opacity=".55"/><rect x="10" y="46.4" width="28" height="3.4" rx="1.7" fill="#8a6d3b"/><circle cx="24" cy="54" r="2.6" fill="#8a6d3b"/></svg><div class="lantern-halo"></div></div></div></div>
     <div id="exList"></div>
   </section>
 
@@ -2973,6 +2988,7 @@ function go(view){
   $$(".view").forEach(v=>v.classList.toggle("active", v.id==="view-"+view));
   $$("nav.topnav button").forEach(b=>b.classList.toggle("on", b.dataset.nav===view));
   window.scrollTo({top:0, behavior:"instant"});
+  if(view==="exercises" && typeof libLanternPark==="function") requestAnimationFrame(()=>libLanternPark());
 }
 $$("nav.topnav button").forEach(b=>b.addEventListener("click", ()=>go(b.dataset.nav)));
 $$("[data-goto]").forEach(b=>b.addEventListener("click", ()=>{ go(b.dataset.goto); if(b.dataset.catGo){ curCat=b.dataset.catGo; buildExFilters(); renderExList(); } }));
@@ -3156,6 +3172,72 @@ function exLanternSwingTo(row, done){
   const dayEl=row.closest(".day");
   exLanternLast={anchor: dayEl ? dayEl.dataset.dayanchor : "", exid: row.dataset.exid || ""};
   setTimeout(()=>{ exLanternBusy=false; if(myToken!==exLanternSwingToken) return; if(done) done(); }, 780);
+  return true;
+}
+
+/* ---------- LANTERN ON THE EXERCISE LIBRARY — the same lantern as
+   the mode picker, hanging above the circles grid (2026-12-02).
+   Tapping a circle swings the lantern horizontally to it, lights it
+   warm gold, dims the other circles, then opens the exercise after
+   the swing (~780ms — same timing as the mode picker; instant with
+   reduced motion). The "+" button parks the lantern instantly at its
+   circle and adds with no delay. The grid is re-rendered on every
+   filter/search change, so renderExList() re-parks the lantern, and
+   go("exercises") parks it when the library view opens. The
+   mode-picker and day-rows lanterns are untouched. ---------- */
+const libLanternEl=$("#libLantern");
+const libLanternRail=libLanternEl ? libLanternEl.parentElement : null;
+const libLanternGrid=$("#exList");
+let libLanternBusy=false;
+let libLanternSwingToken=0;
+let libLanternLast=null; /* exercise id — last lit circle, so re-parking lands on the exercise the user opened */
+function libLanternCircId(circ){
+  const b=circ.querySelector("[data-video]");
+  return b ? b.dataset.video : null;
+}
+function libLanternCircleX(circ){
+  const railR=libLanternRail.getBoundingClientRect(), circR=circ.getBoundingClientRect();
+  return circR.left - railR.left + circR.width/2;
+}
+function libLanternParkAt(circ, instant, remember){
+  if(!libLanternEl || !libLanternRail || !libLanternGrid) return;
+  if(remember) libLanternLast=libLanternCircId(circ);
+  libLanternSwingToken++; /* any swing waiting to open is cancelled by a park */
+  const x=libLanternCircleX(circ);
+  if(instant){ libLanternEl.classList.add("no-anim"); libLanternEl.style.left=x+"px"; void libLanternEl.offsetWidth; libLanternEl.classList.remove("no-anim"); }
+  else libLanternEl.style.left=x+"px";
+  libLanternEl.classList.add("lit");
+  libLanternRail.classList.remove("lib-hidden");
+  libLanternGrid.classList.remove("lantern-dim");
+  libLanternGrid.querySelectorAll(".ex-circ.lantern-lit").forEach(el=>el.classList.remove("lantern-lit"));
+  circ.classList.add("lantern-lit");
+}
+function libLanternPark(){
+  if(!libLanternEl || !libLanternRail || !libLanternGrid) return;
+  let circ=null;
+  if(libLanternLast){
+    const b=libLanternGrid.querySelector('.ex-circ [data-video="'+libLanternLast+'"]');
+    if(b) circ=b.closest(".ex-circ");
+  }
+  if(!circ) circ=libLanternGrid.querySelector(".ex-circ");
+  if(!circ){ libLanternEl.classList.remove("lit"); libLanternRail.classList.add("lib-hidden"); return; }
+  if(!circ.getBoundingClientRect().height) return; /* library view hidden */
+  libLanternParkAt(circ, true);
+}
+function libLanternSwingTo(circ, done){
+  if(!libLanternEl || !libLanternRail || !libLanternGrid) return false;
+  if(lanternReduceMotion){ libLanternParkAt(circ, true, true); return false; }
+  if(libLanternBusy) return false;
+  libLanternBusy=true;
+  const myToken=++libLanternSwingToken;
+  libLanternEl.style.left=libLanternCircleX(circ)+"px";
+  libLanternEl.classList.remove("swinging"); void libLanternEl.offsetWidth; libLanternEl.classList.add("swinging");
+  libLanternEl.classList.add("lit");
+  libLanternGrid.classList.add("lantern-dim");
+  libLanternGrid.querySelectorAll(".ex-circ.lantern-lit").forEach(el=>el.classList.remove("lantern-lit"));
+  circ.classList.add("lantern-lit");
+  libLanternLast=libLanternCircId(circ);
+  setTimeout(()=>{ libLanternBusy=false; if(myToken!==libLanternSwingToken) return; if(done) done(); }, 780);
   return true;
 }
 
@@ -3729,6 +3811,7 @@ function renderExList(){
      <div class="ex-circ-dt"><span style="color:${catColor(e.cat)}; font-weight:800">${esc(e.cat)}</span> · ${e.sets} × ${esc(e.reps)}${e.cat==="كروس فيت" && e.lvlTxt?` · ${esc(e.lvlTxt)}`:""}</div>
    </div>`).join("")
    : `<div class="empty">مفيش تمرين بيطابق بحثك في الوضع الحالي — جرّب كلمة تانية، أو غيّر نوع التمرين من فوق.</div>`;
+  requestAnimationFrame(()=>{ if(typeof libLanternPark==="function") libLanternPark(); });
 }
 renderExList();
 
@@ -6107,6 +6190,24 @@ document.addEventListener("click", e=>{
       if(exVid || !e.target.closest("button")){
         if(exLanternSwingTo(exRowEl, ()=>openExercise(openId))) return;
         openExercise(openId); return; /* reduced-motion or no lantern: open at once */
+      }
+    }
+  }
+  /* Library lantern: tapping a circle swings the lantern to it and
+     opens the exercise after the swing; the "+" button parks the
+     lantern instantly at its circle and adds with no delay. */
+  const libCircEl=e.target.closest("#exList .ex-circ");
+  if(libCircEl){
+    const libAdd=e.target.closest("[data-addone]");
+    if(libAdd){ libLanternParkAt(libCircEl, true, true); /* fall through to the generic add handler below */ }
+    else{
+      const libVid=e.target.closest("[data-video]");
+      const libBtn=libCircEl.querySelector("[data-video]");
+      const libOpenId=libVid ? libVid.dataset.video : (libBtn ? libBtn.dataset.video : null);
+      if(libOpenId && (libVid || !e.target.closest("button"))){
+        if(libLanternBusy) return;
+        if(libLanternSwingTo(libCircEl, ()=>openExercise(libOpenId))) return;
+        openExercise(libOpenId); return; /* reduced-motion or no lantern: open at once */
       }
     }
   }
