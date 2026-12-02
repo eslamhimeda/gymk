@@ -1170,6 +1170,29 @@
   #modePicker .mode-card.hero-mode .mode-dt{color:#b57f1f; font-weight:800}
   #modePicker .mode-card.hero-mode .mode-dt .en{direction:ltr; unicode-bidi:embed; letter-spacing:.4px}
   @media (prefers-reduced-motion: reduce){ #modePicker .hero-circ{animation:none} }
+  /* ===== LANTERN NAV — the Code Boss "LANTERN" effect on the mode picker:
+     a glowing old lantern hangs from a wire above the mode circles and
+     swings (pendulum) to the circle you tap, lighting it warm gold while
+     the others dim. The light theme is kept — the glow is a gold accent,
+     not a dark theme. ===== */
+  #modePicker{overflow-x:hidden}
+  .lantern-rail{position:relative; height:72px; margin:16px 4px 0}
+  .lantern-wire{position:absolute; top:0; left:2%; right:2%; height:2px; border-radius:2px; background:linear-gradient(90deg, transparent, #c9a35c 15%, #c9a35c 85%, transparent)}
+  .lantern{position:absolute; top:0; left:50%; width:48px; margin-left:-24px; transition:left .75s cubic-bezier(.3,1.45,.45,1); pointer-events:none; z-index:3}
+  .lantern.no-anim{transition:none !important}
+  .lantern-swing{transform-origin:50% 0}
+  .lantern.swinging .lantern-swing{animation:lanternSway .8s ease}
+  @keyframes lanternSway{0%{transform:rotate(9deg)}35%{transform:rotate(-6deg)}65%{transform:rotate(3deg)}100%{transform:rotate(0deg)}}
+  .lantern-string{width:2px; height:12px; margin:0 auto; background:linear-gradient(#a8823f,#7a5a22)}
+  .lantern-body{display:block; width:48px; height:58px; filter:drop-shadow(0 0 9px rgba(255,180,40,.9)) drop-shadow(0 0 24px rgba(255,160,30,.45))}
+  .lantern-halo{position:absolute; top:64px; left:50%; width:150px; height:64px; margin-left:-75px; border-radius:50%; background:radial-gradient(ellipse at center, rgba(255,190,60,.5), rgba(255,190,60,.16) 55%, transparent 75%); opacity:0; transition:opacity .35s; pointer-events:none}
+  .lantern.lit .lantern-halo{opacity:1}
+  #modePicker .mode-card{transition:opacity .3s}
+  #modePicker .mode-grid.lantern-dim .mode-card{opacity:.45}
+  #modePicker .mode-grid.lantern-dim .mode-card.lantern-lit{opacity:1}
+  #modePicker .mode-card.lantern-lit .mode-ic{box-shadow:0 0 0 3px rgba(255,181,46,.95), 0 0 26px 8px rgba(255,181,46,.55); border-color:#ffb52e !important}
+  #modePicker .mode-card.lantern-lit .hero-circ{box-shadow:0 0 0 3px rgba(255,181,46,.95), 0 0 26px 8px rgba(255,181,46,.55)}
+  @media (prefers-reduced-motion: reduce){ .lantern{transition:none} .lantern.swinging .lantern-swing{animation:none} #modePicker .mode-grid.lantern-dim .mode-card{opacity:1} }
   /* ---- Bend-style stretching: ready routines, stretch library,
      per-day warm-up / cool-down blocks, and the guided timer player.
      Style and presentation only — all illustrations are the app's own
@@ -1355,6 +1378,7 @@
     <p class="comic-line" id="modeComic" style="margin-top:2px"></p>
     <p>اختار نوع تمرينك النهاردة — <b>اللي هتختاره هو بس اللي هيفتح، ومش هيظهر معاه أي قسم تاني.</b></p>
     <button type="button" id="modePickerBack" class="mode-back" hidden>→ رجوع لتمرينك الحالي من غير ما تغيّر حاجة</button>
+    <div class="lantern-rail" aria-hidden="true"><div class="lantern-wire"></div><div class="lantern" id="modeLantern"><div class="lantern-swing"><div class="lantern-string"></div><svg class="lantern-body" viewBox="0 0 48 58" focusable="false"><defs><linearGradient id="lanternGlassGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".55" stop-color="#ffd34d"/><stop offset="1" stop-color="#ff9d00"/></linearGradient><radialGradient id="lanternFlameGrad" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fffbe6"/><stop offset=".6" stop-color="#ffcf3d"/><stop offset="1" stop-color="#ff9d00" stop-opacity="0"/></radialGradient></defs><circle cx="24" cy="5" r="3.4" fill="none" stroke="#8a6d3b" stroke-width="2"/><path d="M14 11h20l-3.2 6H17.2z" fill="#7a5a22"/><rect x="10" y="17" width="28" height="3.4" rx="1.7" fill="#8a6d3b"/><rect x="13" y="20.4" width="22" height="26" rx="4" fill="url(#lanternGlassGrad)"/><circle cx="24" cy="33" r="8.5" fill="url(#lanternFlameGrad)"/><rect x="11" y="20.4" width="2.6" height="26" fill="#8a6d3b"/><rect x="34.4" y="20.4" width="2.6" height="26" fill="#8a6d3b"/><rect x="22.7" y="20.4" width="2.6" height="26" fill="#8a6d3b" opacity=".55"/><rect x="10" y="46.4" width="28" height="3.4" rx="1.7" fill="#8a6d3b"/><circle cx="24" cy="54" r="2.6" fill="#8a6d3b"/></svg><div class="lantern-halo"></div></div></div></div>
     <div class="mode-grid">
       <button class="mode-card hero-mode" type="button" data-mode="hero" aria-label="Hero Mode — وضع الأبطال: السوبر سيت شغّال في كل الأنظمة، كل زوج A1 + A2 من غير راحة والراحة بعد كل زوج">
         <span class="hero-circ" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></span>
@@ -2991,6 +3015,7 @@ function showModePicker(){
   const back=$("#modePickerBack"); if(back) back.hidden = !modeChosen;
   const mc=$("#modeComic"); if(mc && typeof comicLine==="function") mc.textContent=comicLine();
   p.classList.remove("gone"); window.scrollTo(0,0);
+  if(typeof lanternPark==="function") requestAnimationFrame(()=>lanternPark(true));
 }
 function hideModePicker(){ const p=$("#modePicker"); if(p) p.classList.add("gone"); }
 function applyMode(key){
@@ -3009,7 +3034,46 @@ function applyMode(key){
     ? "وضع الأبطال مفعّل — السوبر سيت شغّال في كل الأنظمة: A1 + A2 من غير راحة، والراحة 90–120 ثانية بعد كل زوج"
     : "تمام — وضع "+MODE_INFO[key].t+": القسم ده بس اللي مفتوح");
 }
-$$("#modePicker [data-mode]").forEach(b=>b.addEventListener("click", ()=>applyMode(b.dataset.mode)));
+/* ---------- LANTERN NAV (mode picker) — Code Boss "LANTERN" effect.
+   A glowing lantern hangs from a wire above the mode circles; tapping a
+   mode swings it to that circle, lights it warm gold and dims the rest,
+   then the mode opens after the swing (~780ms). Reduced-motion users get
+   no swing and no delay. ---------- */
+const lanternEl=$("#modeLantern");
+const lanternRail=lanternEl ? lanternEl.parentElement : null;
+const lanternGrid=$("#modePicker .mode-grid");
+const lanternReduceMotion=window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false;
+let lanternBusy=false;
+function lanternPark(instant){
+  if(!lanternEl || !lanternRail || !lanternGrid) return;
+  const parkKey=(currentMode==="all") ? "gym" : currentMode;
+  const cur=lanternGrid.querySelector('[data-mode="'+parkKey+'"]');
+  if(!cur) return;
+  const railR=lanternRail.getBoundingClientRect(), cardR=cur.getBoundingClientRect();
+  const x=cardR.left - railR.left + cardR.width/2;
+  if(instant){ lanternEl.classList.add("no-anim"); lanternEl.style.left=x+"px"; void lanternEl.offsetWidth; lanternEl.classList.remove("no-anim"); }
+  else lanternEl.style.left=x+"px";
+  lanternEl.classList.add("lit");
+  lanternGrid.classList.remove("lantern-dim");
+  lanternGrid.querySelectorAll(".lantern-lit").forEach(el=>el.classList.remove("lantern-lit"));
+  cur.classList.add("lantern-lit");
+}
+function pickModeWithLantern(btn){
+  const key=btn.dataset.mode;
+  if(lanternBusy) return;
+  if(!lanternEl || !lanternRail || !lanternGrid || lanternReduceMotion){ applyMode(key); return; }
+  lanternBusy=true;
+  const railR=lanternRail.getBoundingClientRect(), cardR=btn.getBoundingClientRect();
+  const x=cardR.left - railR.left + cardR.width/2;
+  lanternEl.style.left=x+"px";
+  lanternEl.classList.remove("swinging"); void lanternEl.offsetWidth; lanternEl.classList.add("swinging");
+  lanternEl.classList.add("lit");
+  lanternGrid.classList.add("lantern-dim");
+  lanternGrid.querySelectorAll(".lantern-lit").forEach(el=>el.classList.remove("lantern-lit"));
+  btn.classList.add("lantern-lit");
+  setTimeout(()=>{ lanternBusy=false; applyMode(key); }, 780);
+}
+$$("#modePicker [data-mode]").forEach(b=>b.addEventListener("click", ()=>pickModeWithLantern(b)));
 $("#changeMode").addEventListener("click", showModePicker);
 const pickerBack=$("#modePickerBack"); if(pickerBack) pickerBack.addEventListener("click", hideModePicker);
 
