@@ -1193,6 +1193,20 @@
   #modePicker .mode-card.lantern-lit .mode-ic{box-shadow:0 0 0 3px rgba(255,181,46,.95), 0 0 26px 8px rgba(255,181,46,.55); border-color:#ffb52e !important}
   #modePicker .mode-card.lantern-lit .hero-circ{box-shadow:0 0 0 3px rgba(255,181,46,.95), 0 0 26px 8px rgba(255,181,46,.55)}
   @media (prefers-reduced-motion: reduce){ .lantern{transition:none} .lantern.swinging .lantern-swing{animation:none} #modePicker .mode-grid.lantern-dim .mode-card{opacity:1} }
+  /* ===== LANTERN ON THE DAY EXERCISE LIST — the same Code Boss
+     "LANTERN" effect, vertical (2026-12-02): a day's exercises are one
+     vertical list of full-width rows, and a glowing lantern travels
+     down the LEFT edge of the list, lighting the tapped row warm gold
+     while the others dim. Reuses the mode picker's SVG, pendulum sway
+     and glow; the light theme is kept. ===== */
+  .ex-lantern-wrap{position:relative; padding-left:56px}
+  .ex-lantern-wire{position:absolute; top:6px; bottom:6px; left:27px; width:2px; border-radius:2px; background:linear-gradient(180deg, transparent, #c9a35c 12%, #c9a35c 88%, transparent)}
+  .lantern.ex-lantern{top:0; left:27px; height:70px; transition:top .75s cubic-bezier(.3,1.45,.45,1)}
+  .lantern.ex-lantern .lantern-halo{top:41px; width:170px; height:110px; margin-left:-85px; margin-top:-55px}
+  .ex-lantern-wrap .ex-row{cursor:pointer; transition:opacity .3s, border-color .3s, box-shadow .3s}
+  .ex-lantern-wrap.lantern-dim .ex-row{opacity:.45}
+  .ex-lantern-wrap .ex-row.lantern-lit{opacity:1; border-color:#ffb52e; box-shadow:0 0 0 2px rgba(255,181,46,.55), 0 0 24px 6px rgba(255,181,46,.35); background:color-mix(in srgb, #ffb52e 9%, var(--card2))}
+  @media (prefers-reduced-motion: reduce){ .lantern.ex-lantern{transition:none} .lantern.ex-lantern.swinging .lantern-swing{animation:none} .ex-lantern-wrap.lantern-dim .ex-row{opacity:1} }
   /* ---- Bend-style stretching: ready routines, stretch library,
      per-day warm-up / cool-down blocks, and the guided timer player.
      Style and presentation only — all illustrations are the app's own
@@ -3077,6 +3091,74 @@ $$("#modePicker [data-mode]").forEach(b=>b.addEventListener("click", ()=>pickMod
 $("#changeMode").addEventListener("click", showModePicker);
 const pickerBack=$("#modePickerBack"); if(pickerBack) pickerBack.addEventListener("click", hideModePicker);
 
+/* ---------- LANTERN ON THE DAY EXERCISE LIST — the same lantern as
+   the mode picker, travelling VERTICALLY down the left edge of a
+   training day's exercise rows (2026-12-02). Tapping a row swings the
+   lantern to it, lights it warm gold, dims the other rows, then opens
+   the exercise after the swing (~780ms — same timing as the mode
+   picker; instant with reduced motion). The log button parks the
+   lantern instantly at its row and logs with no delay. Each day has
+   its own lantern instance (unique gradient ids); the mode-picker
+   lantern is untouched. ---------- */
+let exLanternSeq=0;
+function exLanternHTML(){
+  const n=++exLanternSeq;
+  return `<div class="ex-lantern-wire" aria-hidden="true"></div><div class="lantern ex-lantern" aria-hidden="true"><div class="lantern-swing"><div class="lantern-string"></div><svg class="lantern-body" viewBox="0 0 48 58" focusable="false"><defs><linearGradient id="exlg${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".55" stop-color="#ffd34d"/><stop offset="1" stop-color="#ff9d00"/></linearGradient><radialGradient id="exlf${n}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fffbe6"/><stop offset=".6" stop-color="#ffcf3d"/><stop offset="1" stop-color="#ff9d00" stop-opacity="0"/></radialGradient></defs><circle cx="24" cy="5" r="3.4" fill="none" stroke="#8a6d3b" stroke-width="2"/><path d="M14 11h20l-3.2 6H17.2z" fill="#7a5a22"/><rect x="10" y="17" width="28" height="3.4" rx="1.7" fill="#8a6d3b"/><rect x="13" y="20.4" width="22" height="26" rx="4" fill="url(#exlg${n})"/><circle cx="24" cy="33" r="8.5" fill="url(#exlf${n})"/><rect x="11" y="20.4" width="2.6" height="26" fill="#8a6d3b"/><rect x="34.4" y="20.4" width="2.6" height="26" fill="#8a6d3b"/><rect x="22.7" y="20.4" width="2.6" height="26" fill="#8a6d3b" opacity=".55"/><rect x="10" y="46.4" width="28" height="3.4" rx="1.7" fill="#8a6d3b"/><circle cx="24" cy="54" r="2.6" fill="#8a6d3b"/></svg><div class="lantern-halo"></div></div></div>`;
+}
+let exLanternBusy=false;
+let exLanternSwingToken=0;
+let exLanternLast=null; /* {anchor:"sys:di", exid:"..."} — last lit row, so re-parking lands on the exercise the user opened */
+const EX_LANTERN_HALF=35; /* lantern element is 70px tall (12px string + 58px body) */
+function exLanternRowY(wrap, row){
+  const wrapR=wrap.getBoundingClientRect(), rowR=row.getBoundingClientRect();
+  return rowR.top - wrapR.top + rowR.height/2 - EX_LANTERN_HALF;
+}
+function exLanternParkAt(row, instant, remember){
+  const wrap=row.closest(".ex-lantern-wrap"); if(!wrap) return;
+  const lan=wrap.querySelector(".ex-lantern"); if(!lan) return;
+  const dayEl=row.closest(".day");
+  if(remember) exLanternLast={anchor: dayEl ? dayEl.dataset.dayanchor : "", exid: row.dataset.exid || ""};
+  exLanternSwingToken++; /* any swing waiting to open is cancelled by a park */
+  const y=exLanternRowY(wrap, row);
+  if(instant){ lan.classList.add("no-anim"); lan.style.top=y+"px"; void lan.offsetWidth; lan.classList.remove("no-anim"); }
+  else lan.style.top=y+"px";
+  lan.classList.add("lit");
+  wrap.classList.remove("lantern-dim");
+  wrap.querySelectorAll(".ex-row.lantern-lit").forEach(el=>el.classList.remove("lantern-lit"));
+  row.classList.add("lantern-lit");
+}
+function exLanternParkDay(dayEl){
+  if(!dayEl) return;
+  const wrap=dayEl.querySelector(".ex-lantern-wrap"); if(!wrap) return;
+  let row=null;
+  if(exLanternLast && dayEl.dataset.dayanchor===exLanternLast.anchor && exLanternLast.exid){
+    row=wrap.querySelector('.ex-row[data-exid="'+exLanternLast.exid+'"]');
+  }
+  if(!row) row=wrap.querySelector(".ex-row");
+  if(!row) return;
+  if(!row.getBoundingClientRect().height) return; /* day hidden inside a closed system card */
+  exLanternParkAt(row, true);
+}
+function parkAllDayLanterns(){ $$(".day").forEach(d=>exLanternParkDay(d)); }
+function exLanternSwingTo(row, done){
+  const wrap=row.closest(".ex-lantern-wrap"); if(!wrap) return false;
+  const lan=wrap.querySelector(".ex-lantern"); if(!lan) return false;
+  if(lanternReduceMotion){ exLanternParkAt(row, true, true); return false; }
+  if(exLanternBusy) return false;
+  exLanternBusy=true;
+  const myToken=++exLanternSwingToken;
+  lan.style.top=exLanternRowY(wrap, row)+"px";
+  lan.classList.remove("swinging"); void lan.offsetWidth; lan.classList.add("swinging");
+  lan.classList.add("lit");
+  wrap.classList.add("lantern-dim");
+  wrap.querySelectorAll(".ex-row.lantern-lit").forEach(el=>el.classList.remove("lantern-lit"));
+  row.classList.add("lantern-lit");
+  const dayEl=row.closest(".day");
+  exLanternLast={anchor: dayEl ? dayEl.dataset.dayanchor : "", exid: row.dataset.exid || ""};
+  setTimeout(()=>{ exLanternBusy=false; if(myToken!==exLanternSwingToken) return; if(done) done(); }, 780);
+  return true;
+}
+
 /* ---------- ENTRY FLOW — STEP 1: WARM-UP GATE (التسخين أول حاجة) ----------
    Entry goes straight from the intro to the mode picker — the
    warm-up is NOT a gate anymore (user direction 2026-11-21: nobody
@@ -3477,7 +3559,7 @@ function exRowHTML(sys, day, di, entry, abLabel){
   const ab = abLabel ? `<span class="ss-ab ${abLabel==="B"?"b":""}">${abLabel==="A"?"A1":"A2"}</span>` : `<span class="cat-dot" style="background:${catColor(e.cat)}"></span>`;
   const alt = FREE_ALT[id]? exById(FREE_ALT[id]) : null;
   const freeLine = alt ? `<div class="free-alt">بديل حر من غير أوزان: <b>${esc(alt.n)}</b> <span class="ex-en">${esc(alt.en)}</span><button class="mini-btn" data-video="${alt.id}" type="button">شرح البديل</button></div>` : "";
-  return `<div class="ex-row">
+  return `<div class="ex-row" data-exid="${e.id}">
     ${ab}
     <div style="min-width:0"><div class="nm">${esc(e.n)} <span class="ex-en">${esc(e.en)}</span> <span class="tag" style="color:${catColor(e.cat)}">${esc(e.cat)}</span></div>${dt}<div class="dt"><span class="muscle-line">العضلة: ${esc(CAT_TARGET[e.cat]||e.cat)}</span></div></div>
     <div class="acts">
@@ -3537,7 +3619,7 @@ function dayHTML(sys, day, di){
   return `<div class="day" data-dayanchor="${sys.id}:${di}"><h4>${esc(day.t)}${useSS?` <span class="ss-badge">${sys.forceSS?"سوبر سيت إجباري":"وضع السوبر سيت شغّال"}</span>`:""}
     <button class="mini-btn acc" data-startday="${sys.id}:${di}" type="button" style="margin-inline-start:auto">${useSS?"ابدأ اليوم كله — سوبر سيت":"ابدأ اليوم كله"}</button>
     <button class="mini-btn" data-freeday="${sys.id}:${di}" type="button">العب اليوم بالبدائل الحرة</button>
-    ${sys.forceSS?`<span class="ss-badge">سوبر سيت — بدون خيار عادي</span>`:`<button class="ss-toggle-btn${useSS?" on":""}" data-sstoggle="${sys.id}:${di}" type="button">${useSS?"سوبر سيت — بدّل للعادي":"عادي — بدّل لسوبر سيت"}</button>`}</h4>${stretchBlockHTML("wu", dayWarmup(sys, day, di), wuTitle, wuNote)}${rows}${coreFinHTML(sys, day, di)}${stretchBlockHTML("cd", dayCooldown(sys, day, di), cdTitle, cdNote)}</div>`;
+    ${sys.forceSS?`<span class="ss-badge">سوبر سيت — بدون خيار عادي</span>`:`<button class="ss-toggle-btn${useSS?" on":""}" data-sstoggle="${sys.id}:${di}" type="button">${useSS?"سوبر سيت — بدّل للعادي":"عادي — بدّل لسوبر سيت"}</button>`}</h4>${stretchBlockHTML("wu", dayWarmup(sys, day, di), wuTitle, wuNote)}<div class="ex-lantern-wrap" data-exlist>${exLanternHTML()}${rows}${coreFinHTML(sys, day, di)}</div>${stretchBlockHTML("cd", dayCooldown(sys, day, di), cdTitle, cdNote)}</div>`;
 }
 /* Day picker rendered at the TOP of the Eslam Split (user direction
    2026-11-23): one pill per plan entry — training days and rest days —
@@ -3580,6 +3662,7 @@ function sysCard(sys, openFirst, idx){
 function refreshSystemDays(sysId){
   const sys = SYSTEMS.find(s=>s.id===sysId); if(!sys) return;
   $$(`[data-days-for="${sysId}"]`).forEach(el=>{ el.innerHTML = sysDaysHTML(sys); });
+  requestAnimationFrame(parkAllDayLanterns);
 }
 /* ---------- SUPERSET PAIRINGS LIVE IN THE SYSTEMS ----------
    There is no standalone superset split anymore (user direction
@@ -3595,9 +3678,10 @@ function refreshSystemDays(sysId){
    hamstrings+plank) with explicit pair names in day.pairs. */
 $("#systemsList").innerHTML = SYSTEMS.map((s,i)=>sysCard(s, false, i)).join("");
 $("#homeSystems").innerHTML = SYSTEMS.slice(0,3).map((s,i)=>sysCard(s,false,i)).join("");
+requestAnimationFrame(parkAllDayLanterns);
 document.addEventListener("click", e=>{
   const head = e.target.closest(".sys-head");
-  if(head){ const card=head.closest(".sys-card"); card.classList.toggle("open"); head.setAttribute("aria-expanded", card.classList.contains("open")); }
+  if(head){ const card=head.closest(".sys-card"); card.classList.toggle("open"); head.setAttribute("aria-expanded", card.classList.contains("open")); if(card.classList.contains("open")) requestAnimationFrame(()=>card.querySelectorAll(".day").forEach(d=>exLanternParkDay(d))); }
 });
 /* Day-picker jumps (Eslam Split): scroll to the chosen day's section
    and flash it, whatever today's weekday is. */
@@ -3607,6 +3691,7 @@ document.addEventListener("click", e=>{
   if(!target) return;
   const reduce=window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   target.scrollIntoView({behavior:reduce?"auto":"smooth", block:"start"});
+  exLanternParkDay(target);
   target.classList.remove("day-flash"); void target.offsetWidth; target.classList.add("day-flash");
   setTimeout(()=>target.classList.remove("day-flash"), 1900);
 });
@@ -6008,6 +6093,23 @@ function updateStats(){
 document.addEventListener("click", e=>{
   const tg=e.target.closest("[data-toggle-ex]"); if(tg){ if(workout){ const it=workout.items[+tg.dataset.toggleEx]; if(it){ it.open=!it.open; renderWorkout(); } } return; }
   const fw=e.target.closest("[data-freeswap]"); if(fw){ if(workout){ const it=workout.items[+fw.dataset.freeswap]; const altId=it? FREE_ALT[it.id] : null; if(it&&altId){ const e0=exById(altId); it.id=altId; it.goalParts={wu:null, work:it.sets.length, reps:e0.reps, rir:null, rest:e0.rest+" ث"}; it.restSec=e0.rest; renderWorkout(); toast("اتبدّل بالبديل الحر: "+e0.n); } } return; }
+  /* Day-list lantern: tapping an exercise row swings the lantern to it
+     and opens the exercise after the swing; the log button parks the
+     lantern instantly and logs with no delay. */
+  const exRowEl=e.target.closest(".ex-lantern-wrap .ex-row");
+  if(exRowEl){
+    const exLog=e.target.closest("[data-start]");
+    if(exLog){ exLanternParkAt(exRowEl, true, true); }
+    else if(exLanternBusy){ return; }
+    else{
+      const exVid=e.target.closest("[data-video]");
+      const openId=exVid ? exVid.dataset.video : exRowEl.dataset.exid;
+      if(exVid || !e.target.closest("button")){
+        if(exLanternSwingTo(exRowEl, ()=>openExercise(openId))) return;
+        openExercise(openId); return; /* reduced-motion or no lantern: open at once */
+      }
+    }
+  }
   const v=e.target.closest("[data-video]"); if(v){ openExercise(v.dataset.video); return; }
   const a=e.target.closest("[data-addone]"); if(a){ closeSheet(); addExerciseToWorkout(a.dataset.addone); return; }
   const sd=e.target.closest("[data-startday]"); if(sd){ const [s,d]=sd.dataset.startday.split(":"); startDay(s, +d); return; }
