@@ -4,7 +4,7 @@
    IMPORTANT: this file must sit next to index.html at the app root so its
    scope covers the whole app. An identical copy ships in assets/ only as
    a source/fallback — a worker inside assets/ cannot control the app. */
-const CACHE = "gymk-v1";
+const CACHE = "gymk-v2";
 const CORE = ["./", "index.html", "assets/manifest.webmanifest", "assets/icon-192.png", "assets/icon-512.png", "assets/logo-mark.png"];
 
 self.addEventListener("install", function (e) {
@@ -29,13 +29,25 @@ self.addEventListener("fetch", function (e) {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // YouTube and other cross-origin traffic passes through untouched
   if (req.mode === "navigate") {
-    // Network first so app updates arrive immediately; the cached page is
-    // only the offline fallback.
+    // Network first, but never leave the installed app stuck on the splash
+    // screen on a slow connection: if the network takes over 3.5s and a
+    // cached page exists, serve the cache and let the fetch update it in
+    // the background for next launch.
+    const network = fetch(req).then(function (res) {
+      const copy = res.clone();
+      caches.open(CACHE).then(function (c) { c.put("index.html", copy); });
+      return res;
+    });
+    e.waitUntil(network.catch(function () {}));
     e.respondWith(
-      fetch(req).then(function (res) {
-        const copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put("index.html", copy); });
-        return res;
+      Promise.race([
+        network,
+        new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 3500); })
+      ]).then(function (res) {
+        if (res) return res;
+        return caches.match("index.html").then(function (hit) {
+          return hit || caches.match("./").then(function (root) { return root || network; });
+        });
       }).catch(function () {
         return caches.match("index.html").then(function (hit) { return hit || caches.match("./"); });
       })
